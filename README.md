@@ -18,6 +18,10 @@ cp .env.example .env   # then fill in APP_ID, the private key, and the audience
 bun dev                # boots with hot reload on http://localhost:3000
 ```
 
+`EXPECTED_OIDC_AUDIENCE` is an arbitrary string you choose (for example
+`my-bot-github-action`) — not a magic value. It just has to match the `audience`
+the calling workflow requests for its OIDC token.
+
 Check it is alive:
 
 ```bash
@@ -55,6 +59,24 @@ Errors are always JSON `{ "error": "message" }`:
 
 - `POST /github-app-token-exchange` — the exchange (see above).
 - `GET /healthz` — liveness probe, no auth, returns `{ "ok": true }`.
+
+## Permissions
+
+The permissions a caller requests are **intersected** with a fixed allowlist
+before the installation token is minted:
+
+```
+contents · issues · pull_requests · metadata · checks
+```
+
+A caller can only ever *narrow* within that set, never escalate beyond it. Two
+ceilings apply on top of each other:
+
+1. **This service's allowlist** (above) — the most this service will ever ask
+   GitHub for.
+2. **The App's registered permissions** — set when you register the GitHub App.
+   GitHub silently down-scopes to these, so request only what you need at
+   registration time. The minted token reflects what GitHub actually granted.
 
 ## Configuration
 
