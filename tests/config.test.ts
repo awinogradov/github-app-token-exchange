@@ -16,11 +16,30 @@ describe("loadConfig", () => {
   it("loads a valid configuration with defaults", () => {
     const cfg = loadConfig(base());
     expect(cfg.appId).toBe("123456");
+    expect(cfg.clientId).toBe("");
     expect(cfg.privateKeyPem).toBe(PEM);
     expect(cfg.expectedAudience).toBe("my-aud");
     expect(cfg.allowedOwners).toEqual([]);
+    expect(cfg.requiredWorkflowRef).toBeUndefined();
     expect(cfg.port).toBe(3000);
     expect(cfg.logLevel).toBe("info");
+  });
+
+  it("reads APP_CLIENT_ID, falling back to '' when blank", () => {
+    expect(loadConfig(base({ APP_CLIENT_ID: "Iv23liABCDEF" })).clientId).toBe(
+      "Iv23liABCDEF",
+    );
+    expect(loadConfig(base({ APP_CLIENT_ID: "  " })).clientId).toBe("");
+  });
+
+  it("reads REQUIRED_WORKFLOW_REF, treating blank as undefined", () => {
+    const ref = "acme/repo/.github/workflows/bot.yml@refs/heads/main";
+    expect(loadConfig(base({ REQUIRED_WORKFLOW_REF: ref })).requiredWorkflowRef).toBe(
+      ref,
+    );
+    expect(
+      loadConfig(base({ REQUIRED_WORKFLOW_REF: "  " })).requiredWorkflowRef,
+    ).toBeUndefined();
   });
 
   it("requires APP_ID", () => {
