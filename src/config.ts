@@ -13,11 +13,23 @@ export type LogLevel = "info" | "debug";
 
 export interface Config {
   appId: string;
+  /**
+   * The App's Client ID (e.g. "Iv23li..."), used as the `iss` of the minted App
+   * JWT when set. GitHub now recommends Client ID over the numeric App ID; an
+   * empty string means "fall back to appId". Never emitted as a blank `iss`.
+   */
+  clientId: string;
   /** Resolved PEM contents of the GitHub App private key (PKCS#8 or PKCS#1). */
   privateKeyPem: string;
   expectedAudience: string;
   /** Empty array means "allow any owner". */
   allowedOwners: string[];
+  /**
+   * When set, the OIDC `job_workflow_ref` claim must equal this value exactly,
+   * pinning exchanges to one workflow file at one ref. `undefined` disables the
+   * check.
+   */
+  requiredWorkflowRef: string | undefined;
   port: number;
   logLevel: LogLevel;
 }
@@ -57,6 +69,10 @@ export function loadConfig(env: Env = process.env): Config {
   if (!appId) fail("APP_ID is required");
   if (!/^\d+$/.test(appId)) fail("APP_ID must be numeric");
 
+  // Optional. Trimmed to "" so a blank value cleanly falls back to appId and we
+  // never sign a JWT with an empty/whitespace `iss`.
+  const clientId = env.APP_CLIENT_ID?.trim() ?? "";
+
   const privateKeyPem = resolvePrivateKey(env);
 
   const expectedAudience = env.EXPECTED_OIDC_AUDIENCE?.trim();
@@ -66,6 +82,9 @@ export function loadConfig(env: Env = process.env): Config {
     .split(",")
     .map((o) => o.trim())
     .filter((o) => o.length > 0);
+
+  // Optional. `undefined` when unset or blank, which disables workflow pinning.
+  const requiredWorkflowRef = env.REQUIRED_WORKFLOW_REF?.trim() || undefined;
 
   const portRaw = env.PORT?.trim() || "3000";
   const port = Number(portRaw);
@@ -80,9 +99,11 @@ export function loadConfig(env: Env = process.env): Config {
 
   return {
     appId,
+    clientId,
     privateKeyPem,
     expectedAudience,
     allowedOwners,
+    requiredWorkflowRef,
     port,
     logLevel: logLevelRaw,
   };
