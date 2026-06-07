@@ -9,11 +9,13 @@ half-configured state. A template lives in [`.env.example`](../.env.example).
 
 | Variable                 | Required          | Default | Description                                                                 |
 | ------------------------ | ----------------- | ------- | --------------------------------------------------------------------------- |
-| `APP_ID`                 | yes               | —       | Numeric GitHub App ID. Used as the `iss` of the minted App JWT.              |
+| `APP_ID`                 | yes               | —       | Numeric GitHub App ID. Used as the App JWT `iss` when `APP_CLIENT_ID` is unset. |
+| `APP_CLIENT_ID`          | no                | (unset) | App Client ID (e.g. `Iv23li…`). Preferred as the App JWT `iss`; falls back to `APP_ID`. |
 | `APP_PRIVATE_KEY`        | one of these two  | —       | PEM contents of the App private key, with real newlines.                    |
 | `APP_PRIVATE_KEY_BASE64` | one of these two  | —       | Base64-encoded PEM. **Takes precedence** over `APP_PRIVATE_KEY` when set.   |
-| `EXPECTED_OIDC_AUDIENCE` | yes               | —       | Audience the workflow requests for its OIDC token; pinned during verification. |
+| `EXPECTED_OIDC_AUDIENCE` | yes               | —       | Audience the workflow requests for its OIDC token; pinned during verification. Arbitrary string you pick (e.g. `my-bot-github-action`). |
 | `ALLOWED_OWNERS`         | no                | (empty) | Comma-separated owners/orgs allowed to exchange. Empty = allow any owner.    |
+| `REQUIRED_WORKFLOW_REF`  | no                | (unset) | When set, the OIDC `job_workflow_ref` must equal it **exactly**, pinning one workflow at one ref. |
 | `PORT`                   | no                | `3000`  | TCP port to listen on (1–65535).                                            |
 | `LOG_LEVEL`              | no                | `info`  | `info` or `debug`.                                                         |
 
@@ -54,8 +56,12 @@ base64 < your-app.private-key.pem | tr -d '\n'   # macOS
 ## Validation rules
 
 - `APP_ID` must match `^\d+$`.
+- `APP_CLIENT_ID` is optional and trimmed; blank/whitespace is treated as unset
+  so the App JWT `iss` never becomes empty (it falls back to `APP_ID`).
 - The resolved private key must look like PEM (contains a `-----BEGIN` header).
 - `EXPECTED_OIDC_AUDIENCE` must be non-empty after trimming.
 - `ALLOWED_OWNERS` is split on commas; blank entries are ignored.
+- `REQUIRED_WORKFLOW_REF` is optional and trimmed; blank/whitespace disables the
+  workflow-ref check.
 - `PORT` must parse to an integer in `1..65535`.
 - `LOG_LEVEL` must be exactly `info` or `debug`.
